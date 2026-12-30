@@ -152,3 +152,26 @@ test("legacy import preserves IDs, relations, timestamps and identity sequences"
     assert.equal((await db.query("select * from public.lai_grades")).rows.length, 1);
   } finally { await db.close(); }
 });
+
+
+test('2027 intake accepts all four programmes, rejects under-17 and legacy choices, and preserves old records',async()=>{
+ const db=await setup();
+ try{
+ await as(db,'service_role');
+ await db.query("insert into public.lai_applications(reference,full_name,first_name,surname,contact,age,program,religious_responses) values('HISTORIC','Past Student','Past','Student','0000',16,'Foundation','{}')");
+ await db.exec('reset role');
+ await db.exec(await readFile(new URL('../supabase/migrations/202612300004_lai_admissions_2027.sql',import.meta.url),'utf8'));
+ assert.equal((await db.query("select age,program from public.lai_applications where reference='HISTORIC'")).rows[0].age,16);
+ const key=await photo(db,'student');
+ const p={...application('student',key),program:'Certificate in Qur’anic Reading and Tajweed',age:16};
+ await assert.rejects(db.query('select * from public.lai_submit_application($1::jsonb)',[JSON.stringify(p)]),{code:'22023'});
+ await assert.rejects(db.query('select * from public.lai_submit_application($1::jsonb)',[JSON.stringify({...p,age:17,program:'Foundation'})]),{code:'22023'});
+ for(const program of ['Certificate in Qur’anic Reading and Tajweed','Diploma in Islamic Studies','Certificate in Arabic Language','Diploma in Arabic Language and Linguistics']){
+  const saved=(await db.query('select a.* from public.lai_submit_application($1::jsonb) a',[JSON.stringify({...p,age:17,program})])).rows[0];
+  assert.equal(saved.program,program);assert.equal(saved.status,'new');
+  await as(db,'admin');await db.query("select * from public.lai_review_application($1,'amendment_requested','Test resubmission')",[saved.id]);await as(db,'student');
+ }
+ await as(db,'admin');
+ assert.ok((await db.query("select * from public.lai_courses where program='Diploma in Arabic Language and Linguistics'")).rows.length>0);
+ }finally{await db.close()}
+});

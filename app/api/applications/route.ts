@@ -2,7 +2,9 @@ import { api, backend, rows, snakeRow } from "../../../lib/backend";
 import { uploadPrivate, removePrivate } from "../../../lib/content-server";
 import { isAdmin, verifySupabaseRequest } from "../../../lib/supabase-server";
 
-const programs = new Set(["Foundation", "Year 1", "Year 2", "Year 3", "Year 4"]);
+import { admissionDetailFields } from "../../../lib/admission-details";
+import { admissionProgrammeNames } from "../../../lib/admissions-2027";
+const programs = new Set<string>(admissionProgrammeNames);
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 function clean(form: FormData, name: string, max = 180) {
@@ -32,11 +34,11 @@ export const POST = api(async function POST(request: Request) {
     const otherNames = clean(form, "otherNames", 100);
     const surname = clean(form, "surname", 80);
     const contact = clean(form, "contact", 160);
-    const program = clean(form, "program", 30);
+    const program = clean(form, "program", 120);
     const age = Number(clean(form, "age", 3));
     const declaration = clean(form, "declaration", 10);
-    if (!firstName || !surname || !contact || !programs.has(program) || !Number.isInteger(age) || age < 10 || age > 100 || declaration !== "yes") {
-      return Response.json({ error: "Please complete every required field and accept the declaration." }, { status: 400 });
+    if (!firstName || !surname || !contact || !programs.has(program) || !Number.isInteger(age) || age < 17 || age > 100 || declaration !== "yes") {
+      return Response.json({ error: "Applicants must be 17 or above. Select a 2027 programme, complete every required field and accept the declaration." }, { status: 400 });
     }
 
     const photo = form.get("photo");
@@ -47,6 +49,7 @@ export const POST = api(async function POST(request: Request) {
     await uploadPrivate(request, photoKey, photo);
 
     const religiousResponses = JSON.stringify({
+      ...Object.fromEntries(admissionDetailFields.map(([name])=>[name,clean(form,name,600)])),
       beard: clean(form, "beard", 10), trousers: clean(form, "trousers", 10),
       dailyPrayers: clean(form, "dailyPrayers", 10), hairstyle: clean(form, "hairstyle", 10),
       hijab: clean(form, "hijab", 10), niqab: clean(form, "niqab", 10), wig: clean(form, "wig", 10),
@@ -65,7 +68,7 @@ export const POST = api(async function POST(request: Request) {
       islamicSchoolName: clean(form, "islamicSchoolName"),
       englishEducationLevel: clean(form, "englishEducationLevel", 30),
       englishSchoolName: clean(form, "englishSchoolName"),
-      religiousResponses, photoKey, message: clean(form, "message", 1000),
+      religiousResponses, photoKey, message: clean(form, "message", 2000),
       submittedById: authenticatedUser.id, submittedByEmail: normalizedEmail, createdAt: new Date(),
     };
     const [saved] = await rows(backend(request).rpc("lai_submit_application", {p_record:snakeRow(payload)}));
