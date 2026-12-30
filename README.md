@@ -2,7 +2,7 @@
 
 This is the migration of the currently published Learn About Islam site to an independently owned Cloudflare Workers deployment. It reuses the existing Supabase project (`fbwpcwqezdyjeysjvrdl`) and Auth accounts. It does not replace the separate `islamic_lms_platform` React application on GitHub.
 
-The existing live site has not been replaced. Supabase Free is restored and healthy; all three additive migrations are applied. All 10 Auth users and unrelated LMS resources are preserved. The private rehearsal backup is validated. The owner approved relinking two records to the unique confirmed account with the same email. Three photographs (425,847 bytes) have been uploaded into private Storage and verified against their backup hashes. The temporary transfer function is disabled. Database records have not yet been imported; Cloudflare deployment and final cutover remain pending.
+The existing live site has not been replaced. Supabase Free is restored and healthy; all three additive migrations are applied. All 10 Auth users and unrelated LMS resources are preserved. The private rehearsal backup is validated. The owner approved relinking two records to the unique confirmed account with the same email. Three photographs (425,847 bytes) have been uploaded into private Storage and verified against their backup hashes. The temporary transfer function is disabled. Database records have not yet been imported. The Cloudflare website is deployed at https://learn-about-islam.musajay17.workers.dev and remains a preview because the owner chose to retain the current Supabase authentication URLs. Final record import and cutover remain pending.
 
 ## What changed
 
@@ -15,6 +15,12 @@ The existing live site has not been replaced. Supabase Free is restored and heal
 - Password recovery is available to students, instructors and administrators.
 - Material uploads are limited to 50 MB for the free plan; larger lessons can use HTTPS resource links. Passport photos remain limited to 5 MB in the application.
 - The migration tools check accounts, record relationships, file hashes and free storage limits before importing. A populated destination is never overwritten.
+
+## Preview and cutover status
+
+`MIGRATION_PREVIEW=true` in `wrangler.jsonc` keeps the new website in preview mode. It shows a notice, sends account/admission pages to the existing portal and rejects write requests to the new application API. This prevents records from splitting between D1 and Supabase while the owner retains the original authentication URLs. Do not disable preview mode until the final source snapshot, transactional record import, approved authentication callbacks and account acceptance checks are complete. The saved transition version of the old site is not deployed.
+
+Cloudflare is connected only to `musa-jay17/Learn-About-Islam`. Ongoing builds use `codex/cloudflare-supabase-migration`, build `npm run build`, and deploy `npx wrangler deploy --config dist/server/wrangler.json`. No service-role key is required by the application.
 
 ## Local development
 

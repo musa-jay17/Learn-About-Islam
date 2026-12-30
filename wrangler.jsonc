@@ -6,6 +6,10 @@
     "nodejs_compat"
   ],
   "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "MIGRATION_PREVIEW": "true"
+  },
   "observability": {
     "enabled": true
   }
