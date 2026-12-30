@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../../lib/supabase";
+import { ADMISSIONS_OPEN } from "../../lib/admission-status";
 import StudentAssignments from "../components/StudentAssignments";
 import { useEnrollmentEligibility } from "../../lib/useEnrollmentEligibility";
 
@@ -89,7 +90,7 @@ export default function StudentPage() {
 
   if(loading)return <main className="student-loading">Loading your learning portal...</main>;
   if(!session)return <main className="student-gate"><h1>Student portal</h1><p>Sign in with your verified student account to continue.</p><a className="button dark" href="/admission">Sign in</a></main>;
-  if(!application&&!enrollment)return <main className="student-gate"><p className="section-label">Admission status</p><h1>No application submitted</h1><p>Complete the admission form before your enrollment can be reviewed.</p><a className="button dark" href="/admission">Apply now</a></main>;
+  if(!application&&!enrollment)return <main className="student-gate"><p className="section-label">Admission status</p><h1>{ADMISSIONS_OPEN?'No application submitted':'Applications are temporarily paused'}</h1><p>{ADMISSIONS_OPEN?'Complete the admission form before your enrollment can be reviewed.':'The institute is completing portal testing. Student learning access requires approved admission and an active enrolment.'}</p><a className="button dark" href="/admission">{ADMISSIONS_OPEN?'Apply now':'View admissions preview'}</a><a className="button outline" href="/portal">Choose another portal</a></main>;
   if(!enrollment&&application?.status==="amendment_requested")return <main className="student-gate"><p className="section-label">Amendment required</p><h1>Your application needs an update</h1><p>{application.amendmentNote||"The admissions team requested changes to your application."}</p><p><strong>Application number:</strong> {application.reference}</p><a className="button dark" href="/admission">Review application</a></main>;
   if(!enrollment&&eligibility.status==="rejected")return <main className="student-gate"><p className="section-label">Admission status</p><h1>Your application has not been approved.</h1><p>Contact the admissions office if you need more information about this decision.</p>{application&&<p><strong>Application number:</strong> {application.reference}</p>}<button className="button dark" onClick={()=>eligibility.refresh()}>Check status</button></main>;
   if(!enrollment&&eligibility.status==="approved")return <main className="student-gate"><p className="section-label">Application approved</p><h1>Complete your enrollment</h1><p>Your place in <strong>{application?.program}</strong> has been approved. Enroll to open your learning platform.</p>{error&&<p className="form-error">{error}</p>}<button className="button dark" onClick={enroll} disabled={eligibility.loading||enrolling}>{enrolling?"Enrolling...":"Enroll now"}</button></main>;
