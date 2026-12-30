@@ -1,17 +1,17 @@
 # Migration status — 30 December 2026
 
-Cloudflare preview: https://learn-about-islam.musajay17.workers.dev
+Live: https://learn-about-islam.musajay17.workers.dev
 
-Supabase Free is restored and healthy. All three additive migrations are applied, with RLS and private Storage. All 10 existing Auth users and unrelated LMS resources are preserved.
+The production cutover is complete. Supabase uses the new Site URL and exact /admission and /reset-password callback URLs. The old callbacks remain allowed for outstanding links. The old site now redirects paths and query strings to Cloudflare and retains its D1 data behind the read-only transition version.
 
-The private backup contains 3 applications, 2 enrolments, 2 instructors and 3 photographs (425,847 bytes). Native reads of all six source tables matched the backup. The owner-approved identity mapping preserves both historical records and keeps older duplicate applications as history. This mapping is prepared, not yet imported.
+The final source snapshot was checked after write protection was verified. A transactional import preserved 3 applications (2 current, 1 historical), 2 enrolments and 2 instructors. Source course content, grades and progress were empty. The approved two-record identity link is applied. All six imported tables match the typed expected snapshot exactly. No missing account or photograph references were found.
 
-All three photographs are uploaded into private Supabase Storage and hash-verified. The temporary transfer function is disabled with JWT verification enabled. The temporary old-site export endpoint and credentials have been removed.
+All 10 existing Auth accounts are preserved. All 3 photographs (425,847 bytes) are private in Supabase Storage and hash-verified. Live database role checks confirmed administrator access, student isolation and unrelated-account denial for records and photographs. The administrator is also an enrolled student and correctly retains administrator visibility.
 
-Cloudflare GitHub integration is restricted to Learn-About-Islam. The owner approved Cloudflare's automatic build token. The first deployment succeeded. Ongoing builds use codex/cloudflare-supabase-migration.
+Cloudflare Workers Free and Supabase Free are retained. GitHub is connected only to Learn-About-Islam, with automatic builds from codex/cloudflare-supabase-migration. No domain, paid subscription or paid add-on was purchased.
 
-The owner chose to keep the existing Supabase Site URL and two authentication callback URLs unchanged. The Cloudflare site therefore remains a preview: account/admission pages use the old portal and the new API rejects writes. The old site continues accepting writes. Database record import and final cutover are pending; destination application tables remain empty. The old-site transition version is saved but not deployed.
+Validation: 15 SQL/import tests passed during migration preparation. The live-mode TypeScript check, build, eight local HTTP checks and nine production HTTP checks passed. Four old-site redirect checks passed. Existing passwords were not reset; users may need to sign in again at the new origin.
 
-Validation: 15 SQL/import tests passed; TypeScript and production build passed. Live first-deployment HTTP checks passed. All eight preview HTTP checks passed, including the notice, account redirects and write protection.
+Outgoing email is the remaining setup task. Supabase is still on its limited built-in email service, which only serves authorized team addresses and is not intended for public production signup/reset delivery. The owner requested a free provider. Brevo Free is selected; owner account creation, sender verification, secure SMTP credential entry and real email-delivery tests remain pending. No SMTP password is stored in source or chat.
 
-No paid plan or domain has been purchased. Domain purchase follows acceptance. Supabase advisory review remains required for intentional authenticated security-definer RPCs and GraphQL schema discoverability alongside tested RLS restrictions. Existing unrelated legacy advisories are outside this migration.
+The Next.js compatibility dependency is updated to 16.5.3 and the temporary preview controls are removed in the final source update. Cloudflare now requires TypeScript, all database/import tests and a production build before deployment. A full dependency audit remains a follow-up; local registry requests timed out. Functional checks do not prove real-account email delivery. Unrelated legacy Supabase advisories are preserved; intentional authenticated security-definer RPCs remain subject to access-policy review.

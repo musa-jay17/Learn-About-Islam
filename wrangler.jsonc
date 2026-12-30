@@ -7,9 +7,6 @@
   ],
   "workers_dev": true,
   "preview_urls": false,
-  "vars": {
-    "MIGRATION_PREVIEW": "false"
-  },
   "observability": {
     "enabled": true
   }

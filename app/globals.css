@@ -1,8 +1,5 @@
 @import "tailwindcss";
 
-.migration-preview-mode { padding-bottom: 6rem; }
-.migration-preview { position: fixed; inset: auto 0 0; z-index: 1000; padding: 0.85rem 1.25rem; border-top: 1px solid #8db39f; background: #e6f2ed; color: #143e30; font-size: 1rem; line-height: 1.5; text-align: center; }
-.migration-preview a { text-decoration: underline; font-weight: 700; }
 
 :root { --ink:#17221e; --green:#174c39; --sage:#dce8df; --lime:#cfe077; --paper:#f5f3ec; --white:#fff; --line:#d6d8cf; }
 * { box-sizing:border-box; }
