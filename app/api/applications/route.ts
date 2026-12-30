@@ -33,6 +33,7 @@ export const POST = api(async function POST(request: Request) {
       return Response.json({ error: "An application already exists for this email address.", reference: existingApplication.reference, status: existingApplication.status }, { status: 409 });
     }
     if(!ADMISSIONS_OPEN&&!existingApplication)return Response.json({error:"New applications are temporarily paused while the institute completes portal testing."},{status:503});
+    if(!existingApplication){const access=await backend(request).rpc('lai_has_application_access');if(access.error)throw new ApiError(503,'Could not verify payment access.');if(access.data!==true)throw new ApiError(403,'Redeem your payment access code before applying.');}
     const form = await request.formData();
     const answers=collectAnswers(form);
     const validation=validateAnswers(answers);
