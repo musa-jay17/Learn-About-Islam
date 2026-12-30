@@ -2,7 +2,7 @@
 
 This is the migration of the currently published Learn About Islam site to an independently owned Cloudflare Workers deployment. It reuses the existing Supabase project (`fbwpcwqezdyjeysjvrdl`) and Auth accounts. It does not replace the separate `islamic_lms_platform` React application on GitHub.
 
-The existing live site has not been replaced. Supabase Free is restored and healthy; all three additive migrations are applied. All 10 Auth users and unrelated LMS resources are preserved. The private rehearsal backup is validated. The owner approved relinking two records to the unique confirmed account with the same email. Files and records have not yet been imported; Cloudflare deployment and final cutover remain pending.
+The existing live site has not been replaced. Supabase Free is restored and healthy; all three additive migrations are applied. All 10 Auth users and unrelated LMS resources are preserved. The private rehearsal backup is validated. The owner approved relinking two records to the unique confirmed account with the same email. Three photographs (425,847 bytes) have been uploaded into private Storage and verified against their backup hashes. The temporary transfer function is disabled. Database records have not yet been imported; Cloudflare deployment and final cutover remain pending.
 
 ## What changed
 
