@@ -1,1 +1,4 @@
-export { default } from "../programmes/page";
+import SiteHeader from '../components/SiteHeader';
+import SiteFooter from '../components/SiteFooter';
+import Admissions2027 from '../components/Admissions2027';
+export default function DepartmentsPage(){return <main className="academics-page"><SiteHeader/><section className="departments-introduction"><p className="section-label">Academic departments</p><h1>Departments and programmes</h1><p>Explore the institute’s two departments and the certificate and diploma programmes offered for the 2027 academic year.</p><div className="department-overview"><article><span className="section-label">Department 01</span><h2>Qur’anic Studies and Islamic Sciences</h2><p>Certificate in Qur’anic Reading and Tajweed · Diploma in Islamic Studies</p></article><article><span className="section-label">Department 02</span><h2>Arabic Language and Linguistics</h2><p>Certificate in Arabic Language · Diploma in Arabic Language and Linguistics</p></article></div></section><Admissions2027/><SiteFooter/></main>}
