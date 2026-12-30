@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { DM_Sans, Lora } from "next/font/google";
 import { headers } from "next/headers";
 import "./globals.css";
+import {LanguageProvider,LanguageSwitcher} from './components/LanguageProvider';
 
 const sans = DM_Sans({ variable: "--font-sans", subsets: ["latin"] });
 const serif = Lora({ variable: "--font-serif", subsets: ["latin"] });
@@ -21,6 +22,8 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body className={`${sans.variable} ${serif.variable}`}>{children}</body></html>;
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const cookie=(await headers()).get('cookie')||'';
+  const language: 'en'|'ar'=/(?:^|;\s*)lai-language=ar(?:;|$)/.test(cookie)?'ar':'en';
+  return <html lang={language} dir={language==='ar'?'rtl':'ltr'}><body className={`${sans.variable} ${serif.variable}`}><LanguageProvider initialLanguage={language}><LanguageSwitcher/>{children}</LanguageProvider></body></html>;
 }
