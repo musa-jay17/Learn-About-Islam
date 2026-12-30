@@ -1,8 +1,8 @@
-import { api, backend, rows, snakeRow } from "../../../lib/backend";
+import { api, ApiError, backend, rows, snakeRow } from "../../../lib/backend";
 import { uploadPrivate, removePrivate } from "../../../lib/content-server";
 import { isAdmin, verifySupabaseRequest } from "../../../lib/supabase-server";
 
-import { admissionDetailFields } from "../../../lib/admission-details";
+import { collectAnswers, validateAnswers } from "../../../lib/application-form.mjs";
 import { admissionProgrammeNames } from "../../../lib/admissions-2027";
 const programs = new Set<string>(admissionProgrammeNames);
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -21,15 +21,20 @@ export const GET = api(async function GET(request:Request){
 
 export const POST = api(async function POST(request: Request) {
   let photoKey: string | null = null;
+  let savedApplication=false;
+  const uploaded:string[]=[];
   try {
     const authenticatedUser = await verifySupabaseRequest(request);
     if (!authenticatedUser?.email || !authenticatedUser.email_confirmed_at) return Response.json({ error: "Confirm your email before applying." }, { status: 401 });
     const normalizedEmail = authenticatedUser.email.trim().toLowerCase();
-    const [existingApplication] = await rows(backend(request).from("lai_applications").select("reference,status,photo_key").eq("submitted_by_id",authenticatedUser.id).eq("is_current",true).limit(1));
+    const [existingApplication] = await rows(backend(request).from("lai_applications").select("reference,status,photo_key,religious_responses").eq("submitted_by_id",authenticatedUser.id).eq("is_current",true).limit(1));
     if (existingApplication && existingApplication.status !== "amendment_requested") {
       return Response.json({ error: "An application already exists for this email address.", reference: existingApplication.reference, status: existingApplication.status }, { status: 409 });
     }
     const form = await request.formData();
+    const answers=collectAnswers(form);
+    const validation=validateAnswers(answers);
+    if(validation||form.get("dataConsent")!=="yes") return Response.json({error:validation||"Accept the data consent."},{status:400});
     const firstName = clean(form, "firstName", 80);
     const otherNames = clean(form, "otherNames", 100);
     const surname = clean(form, "surname", 80);
@@ -48,13 +53,13 @@ export const POST = api(async function POST(request: Request) {
     photoKey = `applications/${authenticatedUser.id}/${crypto.randomUUID()}-${photo.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
     await uploadPrivate(request, photoKey, photo);
 
-    const religiousResponses = JSON.stringify({
-      ...Object.fromEntries(admissionDetailFields.map(([name])=>[name,clean(form,name,600)])),
-      beard: clean(form, "beard", 10), trousers: clean(form, "trousers", 10),
-      dailyPrayers: clean(form, "dailyPrayers", 10), hairstyle: clean(form, "hairstyle", 10),
-      hijab: clean(form, "hijab", 10), niqab: clean(form, "niqab", 10), wig: clean(form, "wig", 10),
-      sunnahFasting: clean(form, "sunnahFasting", 10),
-    });
+    let previousDocs:any[]=[];try{previousDocs=JSON.parse(existingApplication?.religiousResponses||'{}').supportingDocuments||[]}catch{}
+    const files=form.getAll('supportingDocuments').filter((v):v is File=>v instanceof File&&v.size>0);
+    const types=new Set(['application/pdf',...imageTypes]);
+    if(files.length+previousDocs.length>10||files.some(f=>!types.has(f.type)||f.size>5*1024*1024))throw new ApiError(400,'Supporting documents must be PDF or images, maximum 10 files of 5 MB each.');
+    const supportingDocuments=[...previousDocs];
+    for(const f of files){const key=`application-documents/${authenticatedUser.id}/${crypto.randomUUID()}-${f.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`;await uploadPrivate(request,key,f);uploaded.push(key);supportingDocuments.push({key,name:f.name.slice(0,180),type:f.type});}
+    const religiousResponses=JSON.stringify({...answers,dataConsent:true,declaration:true,supportingDocuments});
     let reference = `LAI-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
     const payload = {
       reference, firstName, otherNames, surname,
@@ -68,15 +73,17 @@ export const POST = api(async function POST(request: Request) {
       islamicSchoolName: clean(form, "islamicSchoolName"),
       englishEducationLevel: clean(form, "englishEducationLevel", 30),
       englishSchoolName: clean(form, "englishSchoolName"),
-      religiousResponses, photoKey, message: clean(form, "message", 2000),
+      religiousResponses, photoKey, message: clean(form, "message", 4000),
       submittedById: authenticatedUser.id, submittedByEmail: normalizedEmail, createdAt: new Date(),
     };
     const [saved] = await rows(backend(request).rpc("lai_submit_application", {p_record:snakeRow(payload)}));
     reference=saved.reference;
+    savedApplication=true;
     if(existingApplication?.photoKey)await removePrivate(request,existingApplication.photoKey).catch(()=>undefined);
     return Response.json({ reference }, { status: 201 });
   } catch (error) {
-    if (photoKey) await removePrivate(request, photoKey).catch(() => undefined);
+    if(!savedApplication)for(const key of uploaded)await removePrivate(request,key).catch(()=>undefined);
+    if (!savedApplication&&photoKey) await removePrivate(request, photoKey).catch(() => undefined);
     throw error;
   }
 });

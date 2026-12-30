@@ -38,6 +38,27 @@ async function photo(db, role) {
 function application(role, photoKey) {
   return { first_name: "Sample", other_names: "", surname: "Student", age: 20, contact: "0000000", program: "Foundation", religious_responses: "{}", photo_key: photoKey, submitted_by_id: ids.other, submitted_by_email: emails.other, status: "approved" };
 }
+
+test('official records and supporting documents are isolated from students and unrelated users',async()=>{
+ const db=await setup();
+ try{
+ await db.exec(await readFile(new URL('../supabase/migrations/202612300005_lai_word_form.sql',import.meta.url),'utf8'));
+ await as(db,'student');const key=await photo(db,'student');
+ const app=(await db.query('select a.* from public.lai_submit_application($1::jsonb) a',[JSON.stringify(application('student',key))])).rows[0];
+ await assert.rejects(db.query("insert into public.lai_application_official(application_id,updated_by,details) values($1,$2,'{}')",[app.id,ids.student]),{code:'42501'});
+ await as(db,'admin');await db.query("insert into public.lai_application_official(application_id,updated_by,details) values($1,$2,'{\"assessmentRequired\":\"Yes\"}')",[app.id,ids.admin]);
+ await db.query("update public.lai_application_official set details='{\"studentId\":\"LAI-TEST\"}' where application_id=$1",[app.id]);
+ assert.equal((await db.query('select details from public.lai_application_official')).rows[0].details.studentId,'LAI-TEST');
+ await as(db,'student');assert.equal((await db.query('select * from public.lai_application_official')).rows.length,0);
+ const document=`application-documents/${ids.student}/certificate.pdf`;
+ await db.query("insert into storage.objects(bucket_id,name,owner_id,metadata) values('lai-private',$1,$2,'{\"size\":100,\"mimetype\":\"application/pdf\"}')",[document,ids.student]);
+ await assert.rejects(db.query("insert into storage.objects(bucket_id,name,owner_id,metadata) values('lai-private',$1,$2,'{\"size\":100,\"mimetype\":\"application/pdf\"}')",[`application-documents/${ids.other}/forged.pdf`,ids.student]),{code:'42501'});
+ await as(db,'other');assert.equal((await db.query('select * from storage.objects where name=$1',[document])).rows.length,0);assert.equal((await db.query('select * from public.lai_application_official')).rows.length,0);
+ await as(db,'admin');assert.equal((await db.query('select * from storage.objects where name=$1',[document])).rows.length,1);
+ await as(db,'service_role');await db.query('update public.lai_applications set religious_responses=$1 where id=$2',[JSON.stringify({supportingDocuments:[{key:document,name:'certificate.pdf'}]}),app.id]);
+ await as(db,'student');await db.query('delete from storage.objects where name=$1',[document]);assert.equal((await db.query('select * from storage.objects where name=$1',[document])).rows.length,1);
+ }finally{await db.close()}
+});
 test("PostgreSQL migration and role isolation", async t => {
   const db = await setup();
   let app, enrollment, content;
