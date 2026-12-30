@@ -23,7 +23,7 @@ export const POST = api(async function POST(request: Request) {
     const authenticatedUser = await verifySupabaseRequest(request);
     if (!authenticatedUser?.email || !authenticatedUser.email_confirmed_at) return Response.json({ error: "Confirm your email before applying." }, { status: 401 });
     const normalizedEmail = authenticatedUser.email.trim().toLowerCase();
-    const [existingApplication] = await rows(backend(request).from("lai_applications").select("reference,status,photo_key").eq("submitted_by_id",authenticatedUser.id).limit(1));
+    const [existingApplication] = await rows(backend(request).from("lai_applications").select("reference,status,photo_key").eq("submitted_by_id",authenticatedUser.id).eq("is_current",true).limit(1));
     if (existingApplication && existingApplication.status !== "amendment_requested") {
       return Response.json({ error: "An application already exists for this email address.", reference: existingApplication.reference, status: existingApplication.status }, { status: 409 });
     }

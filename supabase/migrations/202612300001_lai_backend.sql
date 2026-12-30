@@ -308,6 +308,6 @@ grant execute on function public.lai_review_application(bigint,text,text) to aut
 revoke all on function public.lai_submit_application(jsonb) from public,anon,authenticated;
 grant execute on function public.lai_submit_application(jsonb) to authenticated;
 grant all on public.lai_applications,public.lai_enrollments,public.lai_course_content,public.lai_grades,public.lai_progress,public.lai_instructors,public.lai_admins,public.lai_courses,public.lai_review_log to service_role;
-grant usage,select on all sequences in schema public to service_role;
+grant usage,select on sequence public.lai_applications_id_seq,public.lai_enrollments_id_seq,public.lai_course_content_id_seq,public.lai_grades_id_seq,public.lai_progress_id_seq,public.lai_instructors_id_seq,public.lai_review_log_id_seq to service_role;
 notify pgrst,'reload schema';
 commit;

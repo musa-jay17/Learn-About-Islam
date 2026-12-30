@@ -21,7 +21,7 @@ async function setup() {
     create function storage.extension(name text) returns text language sql immutable as $$select reverse(split_part(reverse(name),'.',1))$$;
   `);
   for (const role of Object.keys(ids)) await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())", [ids[role], emails[role]]);
-  for (const file of ["202612300001_lai_backend.sql", "202612300002_lai_import.sql"]) await db.exec(await readFile(new URL("../supabase/migrations/" + file, import.meta.url), "utf8"));
+  for (const file of ["202612300001_lai_backend.sql", "202612300002_lai_import.sql", "202612300003_lai_history.sql"]) await db.exec(await readFile(new URL("../supabase/migrations/" + file, import.meta.url), "utf8"));
   return db;
 }
 async function as(db, name, extra = {}) {
@@ -133,7 +133,7 @@ test("legacy import preserves IDs, relations, timestamps and identity sequences"
     const now = "2026-12-01T12:00:00.000Z";
     const a = { id: 77, reference: "OLD-77", full_name: "Sample Student", first_name: "Sample", other_names: "", surname: "Student", mother_name: "", father_name: "", nationality: "", gender: "", marital_status: "", occupation: "", contact: "0000000", address: "", age: 20, program: "Foundation", islamic_education_level: "", islamic_school_type: "", islamic_school_name: "", english_education_level: "", english_school_name: "", religious_responses: "{}", photo_key: null, message: "", status: "approved", amendment_note: "", submitted_by_id: ids.student, submitted_by_email: emails.student, created_at: now };
     const payload = {
-      applications: [a],
+      applications: [{...a,id:76,reference:"OLD-76",is_current:false,superseded_by:77}, {...a,is_current:true,superseded_by:null}],
       instructors: [{ id: 82, email: emails.instructor, full_name: "Teacher", programs: '["Foundation"]', status: "active", created_at: now }],
       enrollments: [{ id: 78, user_id: ids.student, email: emails.student, program: "Foundation", application_id: 77, status: "active", enrolled_at: now }],
       course_content: [{ id: 79, program: "Foundation", course: "Qiraa'ah", type: "material", title: "Lesson", description: "", file_key: null, file_name: null, content_type: null, external_url: "https://example.test/lesson", due_date: null, created_by_email: emails.instructor, created_at: now }],
@@ -141,11 +141,13 @@ test("legacy import preserves IDs, relations, timestamps and identity sequences"
       progress: [{ id: 81, enrollment_id: 78, content_id: 79, completed: true, completed_at: now }],
     };
     const result = (await db.query("select public.lai_import_legacy($1,$2::jsonb) result", ["d".repeat(64), JSON.stringify(payload)])).rows[0].result;
-    assert.equal(result.counts.applications, 1);
+    assert.equal(result.counts.applications, 2);
     assert.equal((await db.query("select reference from public.lai_applications where id=77")).rows[0].reference, "OLD-77");
     assert.equal((await db.query("select * from public.lai_progress where id=81")).rows[0].completed, true);
     const next = (await db.query("insert into public.lai_instructors(email,full_name) values('next@example.test','Next') returning id")).rows[0].id;
     assert.equal(Number(next), 83);
+    await as(db,"admin");
+    await assert.rejects(db.query("select * from public.lai_review_application(76,'approved','')"),{code:"22023"});
     await as(db, "student");
     assert.equal((await db.query("select * from public.lai_grades")).rows.length, 1);
   } finally { await db.close(); }

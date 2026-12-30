@@ -2,7 +2,7 @@
 
 This is the migration of the currently published Learn About Islam site to an independently owned Cloudflare Workers deployment. It reuses the existing Supabase project (`fbwpcwqezdyjeysjvrdl`) and Auth accounts. It does not replace the separate `islamic_lms_platform` React application on GitHub.
 
-The existing live site has not been replaced. No production records or files have been imported, and the SQL migrations have not been applied to the live project. A connected Supabase project, a Cloudflare account and administrator access to the old site are required to complete the move.
+The existing live site has not been replaced. Supabase Free is restored and healthy; all three additive migrations are applied. All 10 Auth users and unrelated LMS resources are preserved. The private rehearsal backup is validated. The owner approved relinking two records to the unique confirmed account with the same email. Files and records have not yet been imported; Cloudflare deployment and final cutover remain pending.
 
 ## What changed
 
@@ -38,6 +38,7 @@ The public Supabase URL/key already point to the existing project. To configure 
 2. Apply these migrations once, in order:
    - `supabase/migrations/202612300001_lai_backend.sql`
    - `supabase/migrations/202612300002_lai_import.sql`
+   - `supabase/migrations/202612300003_lai_history.sql`
 3. All application tables/functions have a `lai_` prefix. Existing unrelated tables and Auth users are preserved. The private `lai-private` bucket must not already exist. If any `lai_` objects exist, investigate them before running the migration rather than dropping them.
 4. The initial administrator is the existing confirmed Auth account `musajay17@gmail.com`. If that account has not confirmed its email, bootstrap will grant nobody access. Confirm the real account and add its Auth user ID to `lai_admins` using the SQL editor. Never grant administrator rights based on user-editable metadata.
 5. Supabase Free has limited storage and can pause for inactivity. Check actual project usage before import. Keep the project on Free; do not accept a paid plan or add-on during setup.

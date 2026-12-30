@@ -21,7 +21,9 @@ const catalogSource = await fs.readFile(new URL("../lib/programs.ts", import.met
 const moduleCode = ts.transpile(catalogSource, { module: ts.ModuleKind.CommonJS });
 const catalogModule = { exports: {} };
 new Function("exports", "module", moduleCode)(catalogModule.exports, catalogModule);
-const { data, deactivatedEnrollments } = prepareSnapshot(snapshot, users, catalogModule.exports.programs);
+const identityMapPath = args.find(arg => arg.startsWith('--identity-map='))?.slice('--identity-map='.length);
+const identityMap = identityMapPath ? JSON.parse(await fs.readFile(identityMapPath, 'utf8')) : {};
+const { data, deactivatedEnrollments, relinkedRecords } = prepareSnapshot(snapshot, users, catalogModule.exports.programs, { identityMap });
 const expected = referencedFiles(data), listed = new Map(manifest.files.map(f => [f.key, f]));
 let totalBytes = 0;
 for (const key of expected) {
@@ -39,7 +41,7 @@ if (preflight.error) throw new Error("Import preflight failed. Apply both SQL mi
 if (preflight.data?.imported) { console.log("This exact backup was already imported; no changes made."); process.exit(0); }
 if (!preflight.data?.empty) throw new Error("The destination already contains LAI records. Import refused to prevent overwriting current data.");
 if (totalBytes + Number(preflight.data?.storageBytes ?? 0) > 1024 * 1024 * 1024) throw new Error("This upload would exceed the free storage allowance.");
-console.log(JSON.stringify({ mode: apply ? "apply" : "preflight-only", rows: Object.fromEntries(TABLES.map(t => [t, data[t].length])), files: expected.length, bytes: totalBytes, deactivatedEnrollments }, null, 2));
+console.log(JSON.stringify({ mode: apply ? "apply" : "preflight-only", rows: Object.fromEntries(TABLES.map(t => [t, data[t].length])), files: expected.length, bytes: totalBytes, deactivatedEnrollments, relinkedRecords }, null, 2));
 if (!apply) { console.log("No data was changed. Review the counts, then rerun with --apply."); process.exit(0); }
 for (const key of expected) {
   const item = listed.get(key), bytes = await fs.readFile(safeFilePath(path.join(directory, "files"), key));

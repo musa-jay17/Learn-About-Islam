@@ -29,7 +29,7 @@ export function normalizeRow(row) {
   }
   return result;
 }
-export function prepareSnapshot(snapshot, users, catalog) {
+export function prepareSnapshot(snapshot, users, catalog, { identityMap = {} } = {}) {
   if (snapshot?.version !== 1) throw new Error("Unsupported export version.");
   const data = {};
   for (const table of TABLES) {
@@ -44,9 +44,15 @@ export function prepareSnapshot(snapshot, users, catalog) {
   }
   const byEmail = new Map(users.map(user => [user.email?.trim().toLowerCase(), user]));
   const byId = new Map(users.map(user => [user.id, user]));
+  let relinkedRecords = 0;
   function identity(row, idColumn, emailColumn, label) {
     const email = row[emailColumn];
-    const user = row[idColumn] ? byId.get(row[idColumn]) : byEmail.get(email);
+    let user = row[idColumn] ? byId.get(row[idColumn]) : byEmail.get(email);
+    if (!user && row[idColumn] && identityMap[row[idColumn]]) {
+      user = byId.get(identityMap[row[idColumn]]);
+      if (!user || !(user.email_confirmed_at || user.emailConfirmed === true)) throw new Error('Approved identity mapping must target an email-confirmed account.');
+      relinkedRecords++;
+    }
     if (!user || !uuid.test(user.id) || user.email?.toLowerCase() !== email) throw new Error(`Unmatched Auth identity: ${label} record ${row.id}. Resolve this before importing.`);
     row[idColumn] = user.id;
   }
@@ -54,21 +60,35 @@ export function prepareSnapshot(snapshot, users, catalog) {
   const applicationById = new Map(), applicantIds = new Set(), references = new Set(), enrollmentById = new Map();
   for (const a of data.applications) {
     identity(a, "submitted_by_id", "submitted_by_email", "application");
-    if (applicantIds.has(a.submitted_by_id) || references.has(a.reference)) throw new Error("Duplicate applications require review before import.");
+    if (references.has(a.reference)) throw new Error("Duplicate applications require review before import.");
     applicantIds.add(a.submitted_by_id); references.add(a.reference);
     if (!courses.has(a.program) || !Number.isInteger(a.age) || a.age < 10 || a.age > 100 || !a.first_name?.trim() || !a.surname?.trim() || !a.contact?.trim()) throw new Error(`Incomplete application ${a.id}; correct it before importing.`);
     if (!["new", "approved", "amendment_requested", "rejected"].includes(a.status)) throw new Error(`Unknown application status at ${a.id}.`);
     applicationById.set(a.id, a);
+  }
+  let historicalApplications = 0, historicalEnrollments = 0;
+  const currentApplication = new Map();
+  for (const a of [...data.applications].sort((x,y)=>Date.parse(y.created_at)-Date.parse(x.created_at)||y.id-x.id)) {
+    const current=currentApplication.get(a.submitted_by_id);
+    a.is_current=!current;a.superseded_by=current?.id??null;
+    if(current)historicalApplications++;else currentApplication.set(a.submitted_by_id,a);
   }
   let deactivatedEnrollments = 0;
   const enrollmentUsers = new Set();
   for (const e of data.enrollments) {
     identity(e, "user_id", "email", "enrollment");
     const a = applicationById.get(e.application_id);
-    if (!a || a.submitted_by_id !== e.user_id || a.program !== e.program || enrollmentUsers.has(e.user_id)) throw new Error(`Enrollment ${e.id} has an inconsistent application or identity.`);
+    if (!a || a.submitted_by_id !== e.user_id || a.program !== e.program) throw new Error(`Enrollment ${e.id} has an inconsistent application or identity.`);
     enrollmentUsers.add(e.user_id);
     if (a.status !== "approved" && e.status === "active") { e.status = "inactive"; deactivatedEnrollments++; }
     enrollmentById.set(e.id, e);
+  }
+  const currentEnrollment=new Map();
+  for(const e of [...data.enrollments].sort((x,y)=>Date.parse(y.enrolled_at)-Date.parse(x.enrolled_at)||y.id-x.id)) {
+    const matchesCurrent=currentApplication.get(e.user_id)?.id===e.application_id;
+    e.is_current=matchesCurrent&&!currentEnrollment.has(e.user_id);
+    if(e.is_current)currentEnrollment.set(e.user_id,e);
+    else {historicalEnrollments++;if(e.status==='active'){e.status='inactive';deactivatedEnrollments++;}}
   }
   const contentById = new Map();
   for (const c of data.course_content) {
@@ -87,7 +107,7 @@ export function prepareSnapshot(snapshot, users, catalog) {
     const e = enrollmentById.get(p.enrollment_id), c = contentById.get(p.content_id);
     if (!e || !c || e.program !== c.program) throw new Error(`Progress ${p.id} has an inconsistent enrollment or content link.`);
   }
-  return { data, deactivatedEnrollments };
+  return { data, deactivatedEnrollments, relinkedRecords, historicalApplications, historicalEnrollments };
 }
 export function referencedFiles(data) {
   return [...new Set([...data.applications.map(a => a.photo_key), ...data.course_content.map(c => c.file_key)].filter(Boolean))].sort();

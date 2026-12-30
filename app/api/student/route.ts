@@ -5,7 +5,7 @@ export const GET = api(async (request: Request) => {
   if (!user) return Response.json({ error: "Sign in required." }, { status: 401 });
   const db = backend(request);
   const [[application], [enrollment]] = await Promise.all([
-    rows(db.from("lai_applications").select("*").eq("submitted_by_id", user.id).order("created_at", { ascending: false }).limit(1)),
+    rows(db.from("lai_applications").select("*").eq("submitted_by_id", user.id).eq("is_current", true).order("created_at", { ascending: false }).limit(1)),
     rows(db.from("lai_enrollments").select("*").eq("user_id", user.id).eq("status", "active").limit(1)),
   ]);
   if (!enrollment) return Response.json({ application: application ?? null, enrollment: null, content: [], grades: [], progress: [] });

@@ -6,14 +6,14 @@ revoke all on public.lai_import_batches from anon,authenticated;
 grant all on public.lai_import_batches to service_role;
 create function public.lai_import_preflight(p_hash text) returns jsonb language plpgsql security definer set search_path='' as $$
 begin
- if auth.role()<>'service_role' then raise insufficient_privilege; end if;
+ if auth.role() is distinct from 'service_role' then raise insufficient_privilege; end if;
  return jsonb_build_object('imported',exists(select 1 from public.lai_import_batches where hash=p_hash),'empty',not(exists(select 1 from public.lai_applications) or exists(select 1 from public.lai_instructors) or exists(select 1 from public.lai_enrollments) or exists(select 1 from public.lai_course_content) or exists(select 1 from public.lai_grades) or exists(select 1 from public.lai_progress)),'storageBytes',coalesce((select sum((metadata->>'size')::bigint) from storage.objects where bucket_id='lai-private'),0));
 end;
 $$;
 create function public.lai_import_legacy(p_hash text,p_data jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
 declare counts jsonb;
 begin
- if auth.role()<>'service_role' then raise insufficient_privilege; end if;
+ if auth.role() is distinct from 'service_role' then raise insufficient_privilege; end if;
  if p_hash !~ '^[0-9a-f]{64}$' then raise invalid_parameter_value; end if;
  perform pg_catalog.pg_advisory_xact_lock(8243216);
  lock table public.lai_applications,public.lai_instructors,public.lai_enrollments,public.lai_course_content,public.lai_grades,public.lai_progress in share row exclusive mode;

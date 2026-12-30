@@ -1,38 +1,13 @@
 # Migration status — 30 December 2026
 
-Target: the institute's own Cloudflare Workers Free account, with the existing Supabase project `fbwpcwqezdyjeysjvrdl` as the backend.
+Target: Cloudflare Workers Free and the existing Supabase Free project.
 
-## Completed in the draft
+Completed: Supabase restored and healthy; all three additive migrations applied with RLS and private Storage. All 10 Auth users and unrelated LMS resources preserved. Private rehearsal backup validated: 3 applications, 2 enrolments, 2 instructors and 3 photographs (425,847 bytes). Owner approved relinking two records to the unique confirmed account with the matching email. Older duplicate applications are preserved as history.
 
-- Migrated application API code from D1/R2 to Supabase Postgres and private Storage.
-- Added prefixed schema, database access policies, transactional admission/enrolment updates and review history.
-- Added application amendment resubmission and general account recovery.
-- Added free-plan upload limits and short-lived private file links.
-- Prepared administrator-only legacy export, validated file backup, preflight and non-overwriting transactional import tools.
-- Prepared independent Cloudflare build/deploy configuration and the rollout/rollback guide.
-- Preserved the current visual design and the corrected name “Alhaji Umar Jalloh.”
+Latest local checks: 15 SQL/import tests passed, TypeScript passed, production build passed.
 
-## Verified locally
+Pending: private file upload, record import, final consistent snapshot, Cloudflare deployment, redirect URLs and real-account acceptance tests. The old site continues accepting writes, so the rehearsal backup is not a synchronized replacement. The destination application tables remain empty.
 
-| Check | Result |
-|---|---|
-| TypeScript | Passed |
-| Production build | Passed |
-| SQL access controls and migration tests | 14 passed, 0 failed |
-| Local Worker HTTP smoke checks | 6 passed |
-| Cloudflare deployment dry run | Passed; no D1, R2 or Images binding required |
+The replacement is not yet live. No paid plan or domain has been purchased. Domain purchase follows acceptance.
 
-HTTP smoke checks covered `/`, `/administration`, `/forgot-password`, and unauthenticated rejection/cache handling for `/api/student`, `/api/applications`, `/api/session`.
-
-Database tests ran in embedded PostgreSQL with simulated Supabase Auth and Storage schemas. They verified privilege restrictions, cross-user isolation, instructor assignment limits, admission revocation, amendment resubmission, import atomicity/idempotence and ID/relationship preservation. Actual Supabase Storage operations, public email confirmation and authenticated browser workflows still need live acceptance tests.
-
-## Still pending
-
-1. Connect Supabase and inspect the existing project before applying the two additive migrations.
-2. Create the institute's Cloudflare account on the Free plan.
-3. Deploy the temporary administrator export endpoint to the existing site; obtain a consistent, private backup during a read-only migration window.
-4. Review preflight counts and import the existing records/files. No real snapshot has been exported or imported yet.
-5. Deploy to the owner's `workers.dev` address, configure Supabase redirect URLs and complete real-account acceptance tests.
-6. Buy/connect the agreed domain after the replacement has passed those checks.
-
-The current published site is unchanged. No Supabase production schema, records, passwords, files, billing settings or domains were changed during local preparation.
+Supabase advisory review remains required for intentional authenticated security-definer RPCs and GraphQL schema discoverability alongside the tested RLS restrictions. Existing unrelated legacy advisories are outside this migration.
