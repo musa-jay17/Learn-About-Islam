@@ -1,2 +1,4 @@
+import SiteHeader from '../components/SiteHeader';
+import SiteFooter from '../components/SiteFooter';
 import Admissions2027 from '../components/Admissions2027';
-export default function ProgrammesPage(){return <main className="academics-page"><header className="nav-wrap"><a className="brand" href="/"><span className="brand-mark">LAI</span><span>Learn About Islam<small>Institute & Learning Portal</small></span></a><nav className="nav-links"><a href="/about">About us</a><a href="/administration">Administration</a><a href="/portal">Portal</a><a className="portal-link" href="/admission">Apply</a></nav></header><Admissions2027/><footer><p>Ma’had Ta’allum al-Islam · Learn About Islam Institute</p><p>Seeking Beneficial Knowledge, Building Stronger Muslims.</p></footer></main>}
+export default function ProgrammesPage(){return <main className="academics-page"><SiteHeader/><Admissions2027/><SiteFooter/></main>}
