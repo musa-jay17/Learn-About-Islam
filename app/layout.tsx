@@ -23,5 +23,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const preview = (await headers()).get("x-lai-migration-preview") === "true";
-  return <html lang="en"><body className={`${sans.variable} ${serif.variable}`}>{preview && <aside className="migration-preview" aria-label="Website preview">New website preview. Applications and account services continue on our <a href="https://learn-about-islam-freetown.musajay17.chatgpt.site/portal">current institute portal</a>.</aside>}{children}</body></html>;
+  return <html lang="en"><body className={`${sans.variable} ${serif.variable} ${preview ? "migration-preview-mode" : ""}`}>{preview && <aside className="migration-preview" aria-label="Website preview">New website preview. Applications and account services continue on our <a href="https://learn-about-islam-freetown.musajay17.chatgpt.site/portal">current institute portal</a>.</aside>}{children}</body></html>;
 }
