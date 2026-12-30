@@ -1,5 +1,6 @@
 import { api, ApiError, backend, MAX_MATERIAL_BYTES, PRIVATE_BUCKET, rows } from "./backend";
 import { programs as catalog } from "./programs";
+import { readProgramme } from "./lms-input.mjs";
 
 export async function uploadPrivate(request: Request, key: string, file: File) {
   const { error } = await backend(request).storage.from(PRIVATE_BUCKET).upload(key, file, { contentType: file.type || "application/octet-stream", upsert: false });
@@ -19,7 +20,7 @@ export async function publishContent(request: Request, user: { id: string; email
   try {
     const form = await request.formData();
     const clean = (key: string, max = 500) => String(form.get(key) ?? "").trim().slice(0, max);
-    const program = clean("program", 30), course = clean("course", 100), type = clean("type", 20), title = clean("title", 160);
+    const program = readProgramme(form), course = clean("course", 100), type = clean("type", 20), title = clean("title", 160);
     if (!assignedPrograms.includes(program) || !catalog.find(p => p.title === program)?.courses.includes(course) || !["note", "announcement", "assignment", "video", "audio", "material"].includes(type) || !title) throw new ApiError(400, "Select an assigned programme, valid course, type and title.");
     const externalUrl = externalResource(clean("externalUrl"));
     const due = clean("dueDate", 40), dueDate = due ? new Date(due) : null;
@@ -45,7 +46,7 @@ export async function publishGrade(request: Request, assignedPrograms: string[])
   const body = await request.json() as { email?: string; course?: string; assessment?: string; score?: number; maxScore?: number; feedback?: string };
   const email = body.email?.trim().toLowerCase() ?? "", score = Number(body.score), maxScore = Number(body.maxScore), db = backend(request);
   if (!email || !body.assessment?.trim() || !Number.isInteger(score) || !Number.isInteger(maxScore) || maxScore < 1 || score < 0 || score > maxScore) throw new ApiError(400, "Enter a student email, assessment and valid whole-number scores.");
-  const [enrollment] = await rows(db.from("lai_enrollments").select("*").eq("email", email).eq("status", "active").limit(1));
+  const [enrollment] = await rows(db.from("lai_enrollments").select("*").eq("email", email).eq("status", "active").eq("is_current",true).limit(1));
   if (!enrollment || !assignedPrograms.includes(enrollment.program)) throw new ApiError(404, "No active student enrollment in your assigned programmes matches that email.");
   const course = body.course?.trim() ?? "";
   if (!catalog.find(p => p.title === enrollment.program)?.courses.includes(course)) throw new ApiError(400, "Choose a course in the student's programme.");

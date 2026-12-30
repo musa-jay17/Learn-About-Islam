@@ -1,3 +1,4 @@
+import { ADMISSIONS_OPEN } from "../../../lib/admission-status";
 import { api, ApiError, backend, rows, snakeRow } from "../../../lib/backend";
 import { uploadPrivate, removePrivate } from "../../../lib/content-server";
 import { isAdmin, verifySupabaseRequest } from "../../../lib/supabase-server";
@@ -31,6 +32,7 @@ export const POST = api(async function POST(request: Request) {
     if (existingApplication && existingApplication.status !== "amendment_requested") {
       return Response.json({ error: "An application already exists for this email address.", reference: existingApplication.reference, status: existingApplication.status }, { status: 409 });
     }
+    if(!ADMISSIONS_OPEN&&!existingApplication)return Response.json({error:"New applications are temporarily paused while the institute completes portal testing."},{status:503});
     const form = await request.formData();
     const answers=collectAnswers(form);
     const validation=validateAnswers(answers);

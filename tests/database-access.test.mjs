@@ -39,6 +39,32 @@ function application(role, photoKey) {
   return { first_name: "Sample", other_names: "", surname: "Student", age: 20, contact: "0000000", program: "Foundation", religious_responses: "{}", photo_key: photoKey, submitted_by_id: ids.other, submitted_by_email: emails.other, status: "approved" };
 }
 
+test('2027 approval, assignments, submissions, grading and revocation for every programme',async t=>{
+ for(const program of ['Certificate in Qur’anic Reading and Tajweed','Diploma in Islamic Studies','Certificate in Arabic Language','Diploma in Arabic Language and Linguistics'])await t.test(program,async()=>{
+ const db=await setup();try{
+ for(const file of ['202612300004_lai_admissions_2027.sql','202612300006_lai_portal_audit.sql'])await db.exec(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'));
+ const key=await photo(db,'student'),payload={...application('student',key),program,age:17};
+ await assert.rejects(db.query('select * from public.lai_submit_application($1::jsonb)',[JSON.stringify(payload)]),{code:'55000'});
+ await as(db,'service_role');await db.query('update public.lai_admission_settings set applications_open=true where id');
+ const course=(await db.query('select course from public.lai_courses where program=$1 order by course limit 1',[program])).rows[0].course;
+ await as(db,'student');const app=(await db.query('select a.* from public.lai_submit_application($1::jsonb) a',[JSON.stringify(payload)])).rows[0];
+ await as(db,'admin');await db.query("insert into public.lai_instructors(email,full_name,programs) values($1,'Assigned Teacher',$2)",[emails.instructor,JSON.stringify([program])]);
+ await as(db,'instructor');const task=(await db.query("insert into public.lai_course_content(program,course,type,title,external_url,created_by_email) values($1,$2,'assignment','Practice task','https://example.test/task',$3) returning *",[program,course,emails.instructor])).rows[0];
+ await as(db,'student');assert.equal((await db.query('select * from public.lai_course_content where id=$1',[task.id])).rows.length,0);await assert.rejects(db.query('select * from public.lai_enroll()'),{code:'42501'});
+ await as(db,'admin');await db.query("select * from public.lai_review_application($1,'approved','')",[app.id]);const enrollment=(await db.query('select * from public.lai_enrollments where application_id=$1',[app.id])).rows[0];
+ await as(db,'student');assert.equal((await db.query('select * from public.lai_course_content where id=$1',[task.id])).rows.length,1);
+ const file=`submissions/${ids.student}/work.pdf`;await db.query("insert into storage.objects(bucket_id,name,owner_id,metadata) values('lai-private',$1,$2,'{\"size\":100,\"mimetype\":\"application/pdf\"}')",[file,ids.student]);
+ const submission=(await db.query('insert into public.lai_assignment_submissions(enrollment_id,content_id,answer,file_key,file_name) values($1,$2,$3,$4,$5) returning *',[enrollment.id,task.id,'My answer',file,'work.pdf'])).rows[0];
+ await db.query("update public.lai_assignment_submissions set answer='Updated answer' where id=$1",[submission.id]);
+ await as(db,'other');assert.equal((await db.query('select * from public.lai_assignment_submissions')).rows.length,0);assert.equal((await db.query('select * from storage.objects where name=$1',[file])).rows.length,0);await assert.rejects(db.query("insert into public.lai_assignment_submissions(enrollment_id,content_id,answer) values($1,$2,'Forged')",[enrollment.id,task.id]),{code:'42501'});
+ await as(db,'instructor');assert.equal((await db.query('select answer from public.lai_assignment_submissions')).rows[0].answer,'Updated answer');assert.equal((await db.query('select * from storage.objects where name=$1',[file])).rows.length,1);await db.query("insert into public.lai_grades(enrollment_id,course,assessment,score,max_score) values($1,$2,'Practice task',8,10)",[enrollment.id,course]);
+ await as(db,'student');assert.equal((await db.query('select score from public.lai_grades')).rows[0].score,8);
+ await as(db,'admin');await db.query("select * from public.lai_review_application($1,'rejected','')",[app.id]);
+ await as(db,'student');assert.equal((await db.query('select * from public.lai_course_content')).rows.length,0);assert.equal((await db.query('select * from public.lai_grades')).rows.length,0);assert.equal((await db.query('select * from public.lai_assignment_submissions')).rows.length,0);await assert.rejects(db.query('select * from public.lai_enroll()'),{code:'42501'});
+ }finally{await db.close()}
+ });
+});
+
 test('official records and supporting documents are isolated from students and unrelated users',async()=>{
  const db=await setup();
  try{

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../../lib/supabase";
+import StudentAssignments from "../components/StudentAssignments";
 import { useEnrollmentEligibility } from "../../lib/useEnrollmentEligibility";
 
 type Application = { id:number; reference:string; program:string; status:string; amendmentNote:string; createdAt:string };
@@ -18,6 +19,8 @@ export default function StudentPage() {
   const [enrollment,setEnrollment]=useState<Enrollment|null>(null);
   const [content,setContent]=useState<Content[]>([]);
   const [grades,setGrades]=useState<Grade[]>([]);
+  const [courses,setCourses]=useState<string[]>([]);
+  const [submissions,setSubmissions]=useState<any[]>([]);
   const [progress,setProgress]=useState<Progress[]>([]);
   const [tab,setTab]=useState("overview");
   const [error,setError]=useState("");
@@ -41,7 +44,9 @@ export default function StudentPage() {
     setEnrollment(data.enrollment);
     setContent(data.content);
     setGrades(data.grades);
-    setProgress(data.progress);
+    setProgress(data.progress??[]);
+    setCourses(data.courses??[]);
+    setSubmissions(data.submissions??[]);
   }
 
   const completed=new Set(progress.filter(item=>item.completed).map(item=>item.contentId));
@@ -51,7 +56,7 @@ export default function StudentPage() {
   const assignments=content.filter(item=>item.type==="assignment");
   const materials=content.filter(item=>!["announcement","assignment"].includes(item.type));
   const average=grades.length?Math.round(grades.reduce((total,grade)=>total+grade.score/grade.maxScore*100,0)/grades.length):null;
-  const groups=useMemo(()=>Object.entries(materials.reduce<Record<string,Content[]>>((all,item)=>{(all[item.course]??=[]).push(item);return all;},{})),[materials]);
+  const groups=useMemo<[string,Content[]][]>(()=>courses.map(course=>[course,materials.filter(item=>item.course===course)]),[courses,materials]);
 
   async function toggle(id:number) {
     if(!session)return;
@@ -94,8 +99,8 @@ export default function StudentPage() {
     <aside className="student-sidebar"><a className="brand" href="/"><span className="brand-mark">LAI</span><span>Student LMS<small>{enrollment.program}</small></span></a><nav>{[["overview","Overview"],["materials","Course materials"],["assignments","Assignments"],["grades","Grades"]].map(([value,label])=><button key={value} className={tab===value?"active":""} onClick={()=>setTab(value)}>{label}</button>)}</nav><div><small>{session.user.email}</small><button onClick={()=>supabase.auth.signOut()}>Sign out</button></div></aside>
     <section className="student-content"><header><div><p className="section-label">Enrolled - {enrollment.program}</p><h1>{tab[0].toUpperCase()+tab.slice(1)}</h1></div><div className="student-progress"><strong>{percentage}%</strong><span>course progress</span></div></header>{error&&<p className="form-error">{error}</p>}
       {tab==="overview"&&<><div className="student-metrics"><article><small>Enrollment status</small><strong>Enrolled</strong></article><article><small>Materials completed</small><strong>{completed.size}/{trackable.length}</strong></article><article><small>Grade average</small><strong>{average===null?"-":`${average}%`}</strong></article></div><div className="student-columns"><div><h2>Announcements</h2>{announcements.length?announcements.map(item=><article className="announcement" key={item.id}><small>{new Date(item.createdAt).toLocaleDateString()}</small><h3>{item.title}</h3><p>{item.description}</p></article>):<p className="muted">No announcements yet.</p>}</div><div><h2>Upcoming assignments</h2>{assignments.length?assignments.slice(0,4).map(item=><button className="student-item" key={item.id} onClick={()=>openFile(item)}><span><b>{item.title}</b><small>{item.course}{item.dueDate?` - Due ${new Date(item.dueDate).toLocaleDateString()}`:""}</small></span><span>&#8594;</span></button>):<p className="muted">No assignments yet.</p>}</div></div></>}
-      {tab==="materials"&&<div className="course-groups"><div className="materials-intro"><p className="section-label">Available to {enrollment.program}</p><h2>Course materials</h2><p>Notes, documents, audio lessons, videos and supporting resources published for your enrolled programme.</p></div>{groups.length?groups.map(([course,items])=><section key={course}><h2>{course}</h2>{items.map(item=><article key={item.id}><span className={`material-type type-${item.type}`}>{item.type}</span><div><h3>{item.title}</h3><p>{item.description}</p></div><button onClick={()=>openFile(item)} disabled={!item.fileKey&&!item.externalUrl}>Open</button><label><input type="checkbox" checked={completed.has(item.id)} onChange={()=>toggle(item.id)}/> Complete</label></article>)}</section>):<p className="muted">Course materials will appear here after your instructor publishes them.</p>}</div>}
-      {tab==="assignments"&&<div className="assignment-list">{assignments.map(item=><article key={item.id}><div><small>{item.course}</small><h2>{item.title}</h2><p>{item.description}</p></div><div><b>{item.dueDate?new Date(item.dueDate).toLocaleDateString():"No due date"}</b><button onClick={()=>openFile(item)} disabled={!item.fileKey&&!item.externalUrl}>Open assignment</button></div></article>)}{!assignments.length&&<p className="muted">No assignments yet.</p>}</div>}
+      {tab==="materials"&&<div className="course-groups"><div className="materials-intro"><p className="section-label">Available to {enrollment.program}</p><h2>Course materials</h2><p>Notes, documents, audio lessons, videos and supporting resources published for your enrolled programme.</p></div>{groups.length?groups.map(([course,items])=><section key={course}><h2>{course}</h2>{!items.length&&<p className="muted">This course is included in your programme. Your instructor has not published materials yet.</p>}{items.map(item=><article key={item.id}><span className={`material-type type-${item.type}`}>{item.type}</span><div><h3>{item.title}</h3><p>{item.description}</p></div><button onClick={()=>openFile(item)} disabled={!item.fileKey&&!item.externalUrl}>Open</button><label><input type="checkbox" checked={completed.has(item.id)} onChange={()=>toggle(item.id)}/> Complete</label></article>)}</section>):<p className="muted">Course materials will appear here after your instructor publishes them.</p>}</div>}
+      {tab==="assignments"&&<StudentAssignments assignments={assignments} submissions={submissions} token={session.access_token} onOpen={openFile} onSaved={()=>load(session)}/>}
       {tab==="grades"&&<div className="grades-table"><div><span>Course</span><span>Assessment</span><span>Score</span><span>Feedback</span></div>{grades.map(grade=><article key={grade.id}><span>{grade.course}</span><b>{grade.assessment}</b><strong>{grade.score}/{grade.maxScore} <small>{Math.round(grade.score/grade.maxScore*100)}%</small></strong><p>{grade.feedback||"-"}</p></article>)}{!grades.length&&<p className="muted">No grades have been published.</p>}</div>}
     </section>
   </main>;
