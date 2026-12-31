@@ -1,4 +1,5 @@
 "use client";
+import {useDashboardPreview} from '../../lib/useDashboardPreview';
 
 import { Text as UiText, LocalizedOption } from "../components/LanguageProvider";
 import { useEffect, useMemo, useState } from "react";
@@ -38,6 +39,7 @@ export default function InstructorPage() {
     [studentEmail, setStudentEmail] = useState(""),
     [message, setMessage] = useState(""),
     [error, setError] = useState("");
+  useDashboardPreview(session,'instructor');
   useEffect(() => {
     supabase.auth.getSession().then(({
       data

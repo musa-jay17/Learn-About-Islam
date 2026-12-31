@@ -1,4 +1,5 @@
 "use client";
+import {useDashboardPreview} from '../../lib/useDashboardPreview';
 
 import { Text as UiText, LocalizedOption } from "../components/LanguageProvider";
 import AdminOverview from "../components/AdminOverview";
@@ -53,6 +54,7 @@ export default function AdminPage() {
     [busy, setBusy] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const adminAccess = useAdminAccess(session);
+  useDashboardPreview(session,'administration');
   useEffect(() => {
     supabase.auth.getSession().then(({
       data

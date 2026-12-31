@@ -1,4 +1,5 @@
 "use client";
+import {useDashboardPreview} from '../../lib/useDashboardPreview';
 
 import { Text as UiText, LocalizedOption } from "../components/LanguageProvider";
 import { useEffect, useMemo, useState } from "react";
@@ -59,6 +60,7 @@ export default function StudentPage() {
   const [error, setError] = useState("");
   const [enrolling, setEnrolling] = useState(false);
   const eligibility = useEnrollmentEligibility(session);
+  useDashboardPreview(session,'student');
   useEffect(() => {
     supabase.auth.getSession().then(({
       data
