@@ -4,6 +4,7 @@ import { Text as UiText, LocalizedOption } from "../components/LanguageProvider"
 import { useEffect, useState, useRef } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../../lib/supabase";
+import { readApplicationResponse } from '../../lib/application-response.mjs';
 import { ADMISSIONS_OPEN } from "../../lib/admission-status";
 import ApplicationAccess from '../components/ApplicationAccess';
 import ApplicantForm from "../components/ApplicantForm";
@@ -114,11 +115,7 @@ export default function AdmissionPage() {
         },
         body: form
       });
-      const result = (await response.json()) as {
-        reference?: string;
-        error?: string;
-      };
-      if (!response.ok || !result.reference) throw new Error(result.error ?? "Submission failed");
+      const result = await readApplicationResponse(response);
       setReference(result.reference);
       window.scrollTo({
         top: 0,
