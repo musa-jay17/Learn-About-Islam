@@ -32,7 +32,9 @@ export const POST = api(async function POST(request: Request) {
     if (existingApplication && existingApplication.status !== "amendment_requested") {
       return Response.json({ error: "An application already exists for this email address.", reference: existingApplication.reference, status: existingApplication.status }, { status: 409 });
     }
-    if(!ADMISSIONS_OPEN&&!existingApplication)return Response.json({error:"New applications are temporarily paused while the institute completes portal testing."},{status:503});
+    const testPermission=await backend(request).rpc('lai_admission_test_access');
+    const acceptanceTest=!testPermission.error&&testPermission.data===true;
+    if(!ADMISSIONS_OPEN&&!acceptanceTest&&!existingApplication)return Response.json({error:"New applications are temporarily paused while the institute completes portal testing."},{status:503});
     if(!existingApplication){const access=await backend(request).rpc('lai_has_application_access');if(access.error)throw new ApiError(503,'Could not verify payment access.');if(access.data!==true)throw new ApiError(403,'Redeem your payment access code before applying.');}
     const form = await request.formData();
     const answers=collectAnswers(form);
@@ -62,7 +64,7 @@ export const POST = api(async function POST(request: Request) {
     if(files.length+previousDocs.length>10||files.some(f=>!types.has(f.type)||f.size>5*1024*1024))throw new ApiError(400,'Supporting documents must be PDF or images, maximum 10 files of 5 MB each.');
     const supportingDocuments=[...previousDocs];
     for(const f of files){const key=`application-documents/${authenticatedUser.id}/${crypto.randomUUID()}-${f.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`;await uploadPrivate(request,key,f);uploaded.push(key);supportingDocuments.push({key,name:f.name.slice(0,180),type:f.type});}
-    const religiousResponses=JSON.stringify({...answers,dataConsent:true,declaration:true,supportingDocuments});
+    const religiousResponses=JSON.stringify({...answers,dataConsent:true,declaration:true,supportingDocuments,acceptanceTest});
     let reference = `LAI-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
     const payload = {
       reference, firstName, otherNames, surname,
