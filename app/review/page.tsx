@@ -6,7 +6,7 @@ import{admissions2027}from'../../lib/admissions-2027';
 import{Text as UiText,LocalizedOption}from'../components/LanguageProvider';
 type View='administration'|'instructor'|'student';
 export default function ReviewPage(){
- const[session,setSession]=useState<Session|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[demo,setDemo]=useState<any>(null),[view,setView]=useState<View>('administration'),[programme,setProgramme]=useState(admissions2027[0].title),[approved,setApproved]=useState(true);
+ const[session,setSession]=useState<Session|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[demo,setDemo]=useState<any>(null),[view,setView]=useState<View>('administration'),[programme,setProgramme]=useState<string>(admissions2027[0].title),[approved,setApproved]=useState(true);
  useEffect(()=>{
   const requested=new URLSearchParams(window.location.search).get('view');
   if(requested==='student'||requested==='instructor'||requested==='administration')setView(requested);
