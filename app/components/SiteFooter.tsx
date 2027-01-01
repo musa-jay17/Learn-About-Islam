@@ -1,0 +1,4 @@
+import { Text as UiText, LocalizedOption } from "./LanguageProvider";
+export default function SiteFooter() {
+  return <footer className="site-footer"><div><a className="footer-institute" href="/"><UiText>{"Learn About Islam Institute"}</UiText><small><UiText>{"Ma’had Ta’allum al-Islam"}</UiText></small></a><p><UiText>{"Seeking beneficial knowledge, building stronger Muslims."}</UiText></p></div><div className="footer-contact"><a href="tel:+23288438419">+232 88438419</a><a href="tel:+23272884209">+232 72884209</a><span><UiText>{"UMASS School, Model New Road, Freetown"}</UiText></span></div><div className="footer-bottom"><span>© {new Date().getFullYear()}<UiText>{" Learn About Islam Institute"}</UiText></span><a href="https://www.facebook.com/knowledgeisourpriority" target="_blank" rel="noreferrer"><UiText>{"Facebook"}</UiText></a></div></footer>;
+}

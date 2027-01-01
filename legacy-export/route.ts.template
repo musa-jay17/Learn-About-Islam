@@ -1,0 +1,32 @@
+// Install temporarily at app/api/admin/migration/route.ts IN THE OLD D1/R2 SITE.
+// This file is not part of the new Supabase application.
+import { env } from "cloudflare:workers";
+import { getDb } from "../../../../db";
+import { applications, enrollments, courseContent, grades, progress, instructors } from "../../../../db/schema";
+import { isAdmin, verifySupabaseRequest } from "../../../../lib/supabase-server";
+export async function GET(request: Request) {
+  const user = await verifySupabaseRequest(request);
+  if (!isAdmin(user)) return Response.json({ error: "Administrator access required." }, { status: 403 });
+  const db = getDb();
+  const data = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    source: new URL(request.url).origin,
+    applications: await db.select().from(applications),
+    enrollments: await db.select().from(enrollments),
+    courseContent: await db.select().from(courseContent),
+    grades: await db.select().from(grades),
+    progress: await db.select().from(progress),
+    instructors: await db.select().from(instructors),
+  };
+  const key = new URL(request.url).searchParams.get("file");
+  const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
+  if (key) {
+    const allowed = new Set([...data.applications.map(a => a.photoKey), ...data.courseContent.map(c => c.fileKey)].filter(Boolean));
+    if (!allowed.has(key)) return new Response("Not found", { status: 404, headers });
+    const object = await env.FILES.get(key);
+    if (!object) return new Response("Not found", { status: 404, headers });
+    return new Response(object.body, { headers: { ...headers, "Content-Type": object.httpMetadata?.contentType ?? "application/octet-stream" } });
+  }
+  return Response.json(data, { headers });
+}
