@@ -61,6 +61,24 @@ test('actual teaching APIs preserve approval, file replacement, grade and privac
   assert.equal((await call(m.submit.POST,'reviewer','POST',form({contentId:taskId,answer:'Forbidden'}))).r.status,403);
   assert.equal((await call(m.grade.POST,'reviewer','POST',grade)).r.status,403);
   assert.equal((await call(m.publish.POST,'reviewer','POST',form({program:program.title,course,type:'announcement',title:'Forbidden'}))).r.status,403);
+  // Soft archives remove teaching access and normal review work without deleting evidence.
+  assert.ok((await call(m.adminSubmissions.GET,'admin')).data.submissions.some(s=>s.id===saved.id));
+  const archiveFileCount=m.files.size;
+  await m.rootJob(()=>m.db.query('update lai_course_content set archived_at=now() where id=any($1)',[[note.data.item.id,taskId]]));
+  assert.ok(!(await call(m.student.GET,'student')).data.content.some(c=>c.id===taskId||c.id===note.data.item.id));
+  assert.ok(!(await call(m.instructor.GET,'instructor')).data.content.some(c=>c.id===taskId||c.id===note.data.item.id));
+  assert.equal((await call(m.lessonFile.GET,'student','GET',undefined,context(note.data.item.id))).r.status,404);
+  assert.equal((await call(m.lessonFile.GET,'admin','GET',undefined,context(note.data.item.id))).r.status,404);
+  assert.equal((await call(m.progress.PATCH,'student','PATCH',{contentId:note.data.item.id,completed:true})).r.status,403);
+  assert.equal((await call(m.submit.POST,'student','POST',form({contentId:taskId,answer:'Archived task'}))).r.status,403);
+  await m.rootJob(async()=>{await m.db.query('update lai_applications set is_current=false where id=$1',[app.id]);await m.db.query("update lai_enrollments set is_current=false,status='inactive' where id=$1",[portal.enrollment.id]);});
+  assert.ok(!(await call(m.adminSubmissions.GET,'admin')).data.submissions.some(s=>s.id===saved.id));
+  assert.equal((await call(m.student.GET,'student')).data.enrollment,null);
+  assert.equal(m.files.size,archiveFileCount);
+  const retained=await m.rootJob(()=>m.db.query('select (select count(*)::int from lai_assignment_submissions where id=$1) submissions,(select count(*)::int from lai_grades where enrollment_id=$2) grades',[saved.id,portal.enrollment.id]));
+  assert.equal(retained.rows[0].submissions,1);assert.ok(retained.rows[0].grades>=1);
+  // Restore only isolated fixtures so the existing revocation checks can continue.
+  await m.rootJob(async()=>{await m.db.query('update lai_course_content set archived_at=null where id=any($1)',[[note.data.item.id,taskId]]);await m.db.query('update lai_applications set is_current=true where id=$1',[app.id]);await m.db.query("update lai_enrollments set is_current=true,status='active' where id=$1",[portal.enrollment.id]);});
   assert.equal((await call(m.review.PATCH,'admin','PATCH',{status:'rejected'},context(app.id))).r.status,200);
   portal=(await call(m.student.GET,'student')).data;assert.equal(portal.enrollment,null);assert.equal(portal.content.length,0);assert.equal(portal.grades.length,0);
   assert.equal((await call(m.file.GET,'student','GET',undefined,context(saved.id))).r.status,404);

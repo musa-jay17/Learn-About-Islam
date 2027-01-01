@@ -7,5 +7,6 @@ export*as progress from'../../app/api/student/progress/route';
 export*as review from'../../app/api/applications/[id]/route';
 export*as file from'../../app/api/submissions/[id]/file/route';
 export*as lessonFile from'../../app/api/files/[id]/route';
+export*as adminSubmissions from'../../app/api/admin/submissions/route';
 export{programs}from'../../lib/programs';
 export*from'./lms-api-fixture';
