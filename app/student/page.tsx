@@ -8,6 +8,7 @@ import { supabase } from "../../lib/supabase";
 import { ADMISSIONS_OPEN } from "../../lib/admission-status";
 import StudentAssignments from "../components/StudentAssignments";
 import { useEnrollmentEligibility } from "../../lib/useEnrollmentEligibility";
+import { learningProgress } from '../../lib/learning-progress.mjs';
 type Application = {
   id: number;
   reference: string;
@@ -95,12 +96,10 @@ export default function StudentPage() {
     setCourses(data.courses ?? []);
     setSubmissions(data.submissions ?? []);
   }
-  const completed = new Set(progress.filter(item => item.completed).map(item => item.contentId));
-  const trackable = content.filter(item => item.type !== "announcement");
-  const percentage = trackable.length ? Math.round(completed.size / trackable.length * 100) : 0;
+  const {completed,materials,percentage}=learningProgress(content,progress);
+  const trackable=materials;
   const announcements = content.filter(item => item.type === "announcement");
   const assignments = content.filter(item => item.type === "assignment");
-  const materials = content.filter(item => !["announcement", "assignment"].includes(item.type));
   const average = grades.length ? Math.round(grades.reduce((total, grade) => total + grade.score / grade.maxScore * 100, 0) / grades.length) : null;
   const groups = useMemo<[string, Content[]][]>(() => courses.map(course => [course, materials.filter(item => item.course === course)]), [courses, materials]);
   async function toggle(id: number) {

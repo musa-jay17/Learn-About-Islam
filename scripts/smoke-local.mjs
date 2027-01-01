@@ -22,6 +22,10 @@ try {
   const write = await fetch("http://127.0.0.1:8791/api/applications", { method: "POST" });
   if (write.status !== 401 || !write.headers.get("cache-control")?.includes("no-store")) throw new Error("Unauthenticated writes must be rejected.");
   console.log(`Unauthenticated write protection: ${write.status}`);
+  const upload=new FormData();upload.set('contentId','1');upload.set('file',new File([new Uint8Array(10*1024*1024)],'boundary.pdf',{type:'application/pdf'}));
+  const deniedUpload=await fetch('http://127.0.0.1:8791/api/student/submissions',{method:'POST',body:upload,signal:AbortSignal.timeout(15000)});
+  if(deniedUpload.status!==401)throw new Error(`A 10 MB assignment request must reach authentication protection, got ${deniedUpload.status}.`);
+  console.log(`10 MB multipart transport and authentication protection: ${deniedUpload.status}`);
 } finally {
   clearTimeout(timeout);
   child.kill("SIGTERM");

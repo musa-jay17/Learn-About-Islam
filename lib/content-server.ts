@@ -43,13 +43,14 @@ export async function publishContent(request: Request, user: { id: string; email
   }
 }
 export async function publishGrade(request: Request, assignedPrograms: string[]) {
-  const body = await request.json() as { email?: string; course?: string; assessment?: string; score?: number; maxScore?: number; feedback?: string };
-  const email = body.email?.trim().toLowerCase() ?? "", score = Number(body.score), maxScore = Number(body.maxScore), db = backend(request);
-  if (!email || !body.assessment?.trim() || !Number.isInteger(score) || !Number.isInteger(maxScore) || maxScore < 1 || score < 0 || score > maxScore) throw new ApiError(400, "Enter a student email, assessment and valid whole-number scores.");
+  const body = await request.json() as { email?: unknown; course?: unknown; assessment?: unknown; score?: unknown; maxScore?: unknown; feedback?: unknown } | null;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError(400, "Enter a student email, assessment and valid whole-number scores.");
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : "", assessment=typeof body.assessment==='string'?body.assessment.trim():"", score = body.score, maxScore = body.maxScore, db = backend(request);
+  if (!email || !assessment || typeof score!=='number' || typeof maxScore!=='number' || !Number.isSafeInteger(score) || !Number.isSafeInteger(maxScore) || maxScore < 1 || maxScore>2147483647 || score < 0 || score > maxScore || (body.feedback!=null&&typeof body.feedback!=='string')) throw new ApiError(400, "Enter a student email, assessment and valid whole-number scores.");
   const [enrollment] = await rows(db.from("lai_enrollments").select("*").eq("email", email).eq("status", "active").eq("is_current",true).limit(1));
   if (!enrollment || !assignedPrograms.includes(enrollment.program)) throw new ApiError(404, "No active student enrollment in your assigned programmes matches that email.");
-  const course = body.course?.trim() ?? "";
+  const course = typeof body.course==='string'?body.course.trim():"";
   if (!catalog.find(p => p.title === enrollment.program)?.courses.includes(course)) throw new ApiError(400, "Choose a course in the student's programme.");
-  const [grade] = await rows(db.from("lai_grades").insert({ enrollment_id: enrollment.id, course, assessment: body.assessment!.trim().slice(0, 160), score, max_score: maxScore, feedback: (body.feedback ?? "").trim().slice(0, 1000) }).select());
+  const [grade] = await rows(db.from("lai_grades").insert({ enrollment_id: enrollment.id, course, assessment: assessment.slice(0, 160), score, max_score: maxScore, feedback: typeof body.feedback==='string'?body.feedback.trim().slice(0, 1000):"" }).select());
   return Response.json({ grade }, { status: 201 });
 }
