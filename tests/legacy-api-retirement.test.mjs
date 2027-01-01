@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 
+test('legacy retirement migrations also run on a clean LAI database without legacy objects',async()=>{
+ const db=new PGlite();
+ try{
+  await db.exec('create role anon;create role authenticated;create table public.lai_applications(id int);grant select on public.lai_applications to authenticated;');
+  for(const name of ['20261231233815_restrict_legacy_student_decision_functions.sql','20261231234505_retire_legacy_browser_api_permissions.sql'])await db.exec(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'));
+  await db.exec('set role authenticated;select * from public.lai_applications');
+ }finally{await db.close()}
+});
+
 test('retired APIs cannot expose or change historical roles and leave current LAI permissions intact',async()=>{
  const db=new PGlite();
  try{

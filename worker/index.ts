@@ -1,2 +1,2 @@
-import handler from "vinext/server/app-router-entry";
+import handler from "vinext/server/fetch-handler";
 export default handler;
