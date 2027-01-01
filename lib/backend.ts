@@ -33,6 +33,12 @@ export async function rows(query: PromiseLike<QueryResult>): Promise<Row[]> {
 export function api<Args extends unknown[]>(handler: (...args: Args) => Promise<Response>) {
   return async (...args: Args): Promise<Response> => {
     try {
+      const request=args[0];
+      if(request instanceof Request&&!['GET','HEAD','OPTIONS'].includes(request.method)&&request.headers.get('authorization')){
+        const guard=await backend(request).rpc('lai_is_read_only_reviewer');
+        if(guard.error)throw new ApiError(503,'Could not verify write permissions. Please try again.');
+        if(guard.data===true)throw new ApiError(403,'Read-only review access cannot change institute records.');
+      }
       const response = await handler(...args);
       response.headers.set("Cache-Control", "private, no-store");
       response.headers.set("X-Content-Type-Options", "nosniff");
