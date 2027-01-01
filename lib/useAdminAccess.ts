@@ -10,7 +10,11 @@ export function useAdminAccess(session: Session | null) {
     setAccess({ isAdmin: false, loading: true, token });
     fetch("/api/session", { headers: { authorization: `Bearer ${token}` } })
       .then(async response => ({ ok: response.ok, data: await response.json() }))
-      .then(({ ok, data }) => { if (!cancelled) setAccess({ isAdmin: ok && data.isAdmin === true, loading: false, token }); })
+      .then(({ ok, data }) => {
+        if (cancelled) return;
+        if (ok && data.isAdministrator === true && data.mfaRequired === true && data.isAdmin !== true) window.location.replace('/admin/security');
+        setAccess({ isAdmin: ok && data.isAdmin === true, loading: false, token });
+      })
       .catch(() => { if (!cancelled) setAccess({ isAdmin: false, loading: false, token }); });
     return () => { cancelled = true; };
   }, [token]);

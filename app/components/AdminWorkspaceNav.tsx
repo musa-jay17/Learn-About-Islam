@@ -5,5 +5,6 @@ export default function AdminWorkspaceNav({
 }: {
   active: string;
 }) {
-  return <div className="admin-workspace-navigation"><a className="workspace-home" href="/admin"><UiText>{"LAI administration"}</UiText></a><nav aria-label="Administration workspace">{[['/admin', 'Applications'], ['/admin/instructors', 'Instructors'], ['/admin/payment-codes', 'Payment codes'], ['/admin/content', 'Course materials'], ['/admin/submissions', 'Submissions'], ['/admin/grades', 'Grades']].map(([href, label]) => <a key={href} href={href} aria-current={active === href ? 'page' : undefined}><UiText>{label}</UiText></a>)}</nav><p className="workspace-status"><UiText>{ADMISSIONS_OPEN ? 'Applications open' : 'Applications paused · Acceptance testing'}</UiText></p></div>;
+  return <div className="admin-workspace-navigation"><a className="workspace-home" href="/admin"><UiText>{"LAI administration"}</UiText></a><nav aria-label="Administration workspace">{[['/admin', 'Applications'], ['/admin/instructors', 'Instructors'], ['/admin/payment-codes', 'Payment codes'], ['/admin/content', 'Course materials'], ['/admin/submissions', 'Submissions'], ['/admin/grades', 'Grades'], ['/admin/security', 'Administrator security']].map(([href, label]) => <a key={href} href={href} aria-current={active === href ? 'page' : undefined}><UiText>{label}</UiText></a>)}</nav><p className="workspace-status"><UiText>{ADMISSIONS_OPEN ? 'Applications open' : 'Applications paused · Acceptance testing'}</UiText></p></div>;
 }
+

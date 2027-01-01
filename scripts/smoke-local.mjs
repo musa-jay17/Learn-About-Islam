@@ -13,6 +13,14 @@ try {
   for (const [route, expected] of [["/", 200], ["/administration", 200], ["/forgot-password", 200], ["/admission", 200], ["/api/student", 401], ["/api/applications", 403], ["/api/session", 401]]) {
     const response = await fetch("http://127.0.0.1:8791" + route, { redirect: "manual", signal: AbortSignal.timeout(15000) });
     const body = await response.text();
+    if (response.headers.get('x-frame-options')!=='DENY'||response.headers.get('x-content-type-options')!=='nosniff') throw new Error('Security headers are missing.');
+    if(route==='/'){
+      const nonce=response.headers.get('content-security-policy')?.match(/'nonce-([a-f0-9]{32})'/)?.[1];
+      if(!nonce)throw new Error('A request-specific script nonce is missing.');
+      const scripts=body.match(/<script\b[^>]*>/g)||[];
+      if(!scripts.length||scripts.some(tag=>!tag.includes(`nonce="${nonce}"`)))throw new Error('Framework script nonces do not match the enforced CSP.');
+      console.log('CSP nonce matches rendered framework scripts');
+    }
     if (response.status !== expected) throw new Error(`${route} returned ${response.status}, expected ${expected}.`);
     if (route === "/administration" && !body.includes("People committed to knowledge and service.")) throw new Error("Administration page content is missing.");
     if (route.startsWith("/api/") && !response.headers.get("cache-control")?.includes("no-store")) throw new Error("Private API cache policy is missing.");
