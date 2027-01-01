@@ -10,7 +10,7 @@ child.on("exit", code => { if (code) readyReject(new Error("Local Worker exited 
 for (const stream of [child.stdout, child.stderr]) stream.on("data", data => { output += data; if (output.includes("Ready on")) readyResolve(); });
 try {
   await ready;
-  for (const [route, expected] of [["/", 200], ["/administration", 200], ["/forgot-password", 200], ["/admission", 200], ["/api/student", 401], ["/api/applications", 403], ["/api/session", 401]]) {
+  for (const [route, expected] of [["/", 200], ["/administration", 200], ["/forgot-password", 200], ["/admission", 200], ["/api/student", 401], ["/api/applications", 403], ["/api/session", 401], ["/api/admin/backup", 403]]) {
     const response = await fetch("http://127.0.0.1:8791" + route, { redirect: "manual", signal: AbortSignal.timeout(15000) });
     const body = await response.text();
     if (response.headers.get('x-frame-options')!=='DENY'||response.headers.get('x-content-type-options')!=='nosniff') throw new Error('Security headers are missing.');

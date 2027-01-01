@@ -1,0 +1,16 @@
+'use client';
+import{useEffect,useState}from'react';import type{Session}from'@supabase/supabase-js';
+import{supabase}from'../../../lib/supabase';import{useAdminAccess}from'../../../lib/useAdminAccess';import{buildApplicationBackup}from'../../../lib/application-backup.mjs';import AdminWorkspaceNav from'../../components/AdminWorkspaceNav';import{Text as T}from'../../components/LanguageProvider';
+export default function Backups(){
+ const[session,setSession]=useState<Session|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[download,setDownload]=useState<{url:string;name:string;summary:any}|null>(null);const access=useAdminAccess(session);
+ useEffect(()=>{supabase.auth.getSession().then(({data})=>setSession(data.session));const{data}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>data.subscription.unsubscribe()},[]);
+ useEffect(()=>()=>{if(download)URL.revokeObjectURL(download.url)},[download]);
+ async function prepare(){if(!session)return;setBusy(true);setError('');setDownload(null);try{
+  const response=await fetch('/api/admin/backup',{headers:{authorization:'Bearer '+session.access_token}});const bundle=await response.json();if(!response.ok)throw Error(bundle.error||'Backup could not be prepared.');
+  const result=await buildApplicationBackup(bundle,async(url:string)=>{const r=await fetch(url,{referrerPolicy:'no-referrer'});if(!r.ok)throw Error('A private file could not be downloaded.');return new Uint8Array(await r.arrayBuffer())},async(bytes:Uint8Array)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes)))).map(v=>v.toString(16).padStart(2,'0')).join(''));
+  const blob=new Blob([result.bytes as BlobPart],{type:'application/zip'});setDownload({url:URL.createObjectURL(blob),name:'LAI-application-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.zip',summary:result.summary});
+ }catch(e){setError(e instanceof Error?e.message:'Backup could not be prepared.')}finally{setBusy(false)}}
+ if(access.loading)return <main className="student-loading"><T>Checking administration access...</T></main>;
+ if(!session||!access.isAdmin)return <main className="student-gate"><h1><T>Admin sign-in required</T></h1><a href="/admin"><T>Go to admin login</T></a></main>;
+ return <main className="admin-workspace"><AdminWorkspaceNav active="/admin/backups"/><h1><T>Application backups</T></h1><p><T>Back up institute records and private uploaded files to this computer.</T></p><p><T>This archive contains personal records and private configuration. Keep it in a private folder. It is not password-encrypted.</T></p><p><T>Login passwords, authenticator secrets and sessions require a separate managed-database backup.</T></p><p><T>Preparing a backup does not change records or reopen applications.</T></p><button className="button dark" disabled={busy} onClick={prepare}><T>{busy?'Preparing private backup...':'Prepare application backup'}</T></button>{error&&<p role="alert" className="form-error">{error}</p>}{download&&<section role="status"><h2><T>Backup ready</T></h2><p>{download.summary.tables} <T>tables</T>, {download.summary.rows} <T>records</T>, {download.summary.files} <T>private files</T>.</p><a className="button dark" href={download.url} download={download.name}><T>Download private backup</T></a></section>}</main>
+}

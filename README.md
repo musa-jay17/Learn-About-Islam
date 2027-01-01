@@ -66,6 +66,10 @@ The local HTTP smoke script checks public routes, account pages, private cache p
 
 ## Import and recovery tools
 
+Administrators with a verified MFA session can use `/admin/backups` to prepare an application backup containing current and archived LAI records, private configuration, committed SQL migrations and actual `lai-private` files. The browser downloads a private, unencrypted ZIP; signed file URLs are excluded from the archive. Keep the ZIP outside the source repository. This export excludes managed Auth passwords, MFA secrets, sessions, provider credentials and unrelated legacy tables, so it is not a complete managed-database disaster-recovery backup.
+
+Verify a trusted institute archive locally with `node scripts/verify-application-backup.mjs /absolute/path/backup.zip`. The verifier checks SHA-256 file/schema manifests, restores into an in-memory PGlite database, compares every row, revalidates foreign keys and checks the restored MFA gate. It accepts no remote database URL and never restores over production. Install the pinned development dependencies first. A separate full managed-database recovery procedure, off-site copy and monitored backup schedule remain necessary.
+
 Migration scripts remain for reproducibility. export-legacy.mjs and enable-legacy-export.mjs prepare an administrator export from a legacy D1/R2 checkout. import-legacy.mjs verifies identities, relationships, file hashes and storage limits before making changes. Approved mappings belong in a private --identity-map file.
 
 The live import marker makes the same backup idempotent and rejects a different backup or populated destination. Do not rerun exports/imports as a routine synchronization job. After cutover, use Supabase backups and migrations for maintenance. Keep all private backups outside GitHub and public source archives.

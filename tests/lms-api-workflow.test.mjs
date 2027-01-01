@@ -73,6 +73,7 @@ test('actual teaching APIs preserve approval, file replacement, grade and privac
   assert.equal((await call(m.submit.POST,'student','POST',form({contentId:taskId,answer:'Archived task'}))).r.status,403);
   await m.rootJob(async()=>{await m.db.query('update lai_applications set is_current=false where id=$1',[app.id]);await m.db.query("update lai_enrollments set is_current=false,status='inactive' where id=$1",[portal.enrollment.id]);});
   assert.ok(!(await call(m.adminSubmissions.GET,'admin')).data.submissions.some(s=>s.id===saved.id));
+  assert.equal((await call(m.overview.GET,'admin')).data.submissions,0);
   assert.equal((await call(m.student.GET,'student')).data.enrollment,null);
   assert.equal(m.files.size,archiveFileCount);
   const retained=await m.rootJob(()=>m.db.query('select (select count(*)::int from lai_assignment_submissions where id=$1) submissions,(select count(*)::int from lai_grades where enrollment_id=$2) grades',[saved.id,portal.enrollment.id]));

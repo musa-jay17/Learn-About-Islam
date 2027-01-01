@@ -22,7 +22,7 @@ export async function initialize(){
  await db.query('insert into lai_private.dashboard_reviewers(user_id,live_records) values($1,true)',[users.reviewer.id]);
 }
 function identify(request:Request){return users[request.headers.get('authorization')?.replace('Bearer fixture-','')||'']}
-async function run(request:Request,job:()=>Promise<any>){return serial(async()=>{const u=identify(request);await db.exec('reset role');await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({role:u?'authenticated':'anon',sub:u?.id,email:u?.email})]);await db.exec('set role '+(u?'authenticated':'anon'));try{return{data:await job(),error:null}}catch(e:any){return{data:null,error:{code:e.code,message:e.message}}}finally{await db.exec('reset role')}})}
+async function run(request:Request,job:()=>Promise<any>){return serial(async()=>{const u=identify(request);await db.exec('reset role');await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({role:u?'authenticated':'anon',sub:u?.id,email:u?.email,aal:request.headers.get('x-fixture-aal')||'aal1'})]);await db.exec('set role '+(u?'authenticated':'anon'));try{return{data:await job(),error:null}}catch(e:any){return{data:null,error:{code:e.code,message:e.message}}}finally{await db.exec('reset role')}})}
 const ident=(s:string)=>{if(!/^[a-z_][a-z_0-9]*$/.test(s))throw Error('Invalid fixture SQL identifier');return '"'+s+'"'};
 class Query{
  request:Request;table:string;columns='*';action='select';record:any;filters:any[]=[];orders:string[]=[];maximum='';returning=false;conflict='';
@@ -50,7 +50,7 @@ class Query{
  }).then(resolve,reject)}
 }
 export function testBackend(request:Request){return{auth:{getUser:async()=>({data:{user:identify(request)||null},error:null})},from:(table:string)=>new Query(request,table),rpc:async(name:string,args:any={})=>run(request,async()=>{
- if(['lai_is_admin','lai_is_read_only_reviewer','lai_is_dashboard_reviewer','lai_admission_test_access','lai_has_application_access'].includes(name))return(await db.query<{v:any}>('select public.'+ident(name)+'() v')).rows[0].v;
+ if(['lai_admin_mfa_status','lai_export_application_backup','lai_is_admin','lai_is_read_only_reviewer','lai_is_dashboard_reviewer','lai_admission_test_access','lai_has_application_access'].includes(name))return(await db.query<{v:any}>('select public.'+ident(name)+'() v')).rows[0].v;
  if(name==='lai_review_application')return(await db.query('select * from public.lai_review_application($1,$2,$3)',[args.p_id,args.p_status,args.p_note])).rows;
  throw Error('Unsupported fixture RPC '+name);
 }),storage:{from:()=>({
@@ -60,5 +60,6 @@ export function testBackend(request:Request){return{auth:{getUser:async()=>({dat
   await db.query("insert into storage.objects(bucket_id,name,owner_id,metadata) values('lai-private',$1,$2,$3)",[key,u.id,JSON.stringify({size:bytes.length,mimetype:file.type})]);files.set(key,{bytes,type:file.type});return{path:key};
  })},
  remove:async(keys:string[])=>run(request,async()=>{const removed=await db.query<{name:string}>('delete from storage.objects where name=any($1) returning name',[keys]);for(const r of removed.rows)files.delete(r.name);return[]}),
+ createSignedUrls:async(keys:string[])=>run(request,async()=>{const r=await db.query<{name:string}>("select name from storage.objects where bucket_id='lai-private' and name=any($1)",[keys]);if(r.rows.length!==keys.length)throw Error('Private fixture file access denied');return r.rows.map(r=>({path:r.name,signedUrl:'https://fixture.invalid/file?key='+encodeURIComponent(r.name)}))}),
  createSignedUrl:async(key:string)=>run(request,async()=>{const r=await db.query("select name from storage.objects where bucket_id='lai-private' and name=$1",[key]);if(!r.rows.length)throw Error('Private fixture file access denied');return{signedUrl:'https://fixture.invalid/file?key='+encodeURIComponent(key)}})
 })}}}
